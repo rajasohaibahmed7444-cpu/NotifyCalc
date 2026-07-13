@@ -1,0 +1,56 @@
+name: Build Debug APK
+
+# Builds the NotifyCalc debug APK on every push to main and on manual request,
+# then publishes it as a downloadable workflow artifact.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+# Allow only one concurrent build per ref; cancel superseded runs.
+concurrency:
+  group: build-debug-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    name: Assemble debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        # AGP 8.7 requires JDK 17; Temurin is the reference distribution.
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        # Provisions cmdline-tools and accepts SDK licenses. The Android
+        # Gradle Plugin downloads the required platform (android-35) and
+        # build-tools automatically during the build.
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        # Configures the official Gradle build cache for faster CI runs.
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotifyCalc-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
